@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>仲介者 神谷遼</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="神谷遼">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#14213b">
+<style>html,body{margin:0}body{font:14px system-ui}[hidden]{display:none!important}
+html,body{height:100%;overscroll-behavior:none;touch-action:manipulation}</style>
+</head>
+<body>
+<style>
+/* One-screen reader: the book fills the screen on a dark desk; controls sit in a slim bar that can be hidden. */
+:root {
+  --desk: #14213b; --desk-2: #1F3864; --paper: #ffffff; --ink: #f4f6fa; --muted: #aab6cf; --accent: #1F6B47;
+  --ui: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--desk); color: var(--ink); font-family: var(--ui); overflow: hidden; }
+.app { height: 100%; display: flex; flex-direction: column; position: relative; }
+.stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative; }
+#fit { position: relative; }
+#book { margin: 0 auto; }
+.pg { background: var(--paper); overflow: hidden; }
+.pg img { width: 100%; height: 100%; display: block; object-fit: fill; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; gap: 10px; background: rgba(31,56,100,.94); padding-block: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar[hidden] { display: none !important; }
+.bar button, .bar select, .menu { font: inherit; color: var(--ink); background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.28);
+  border-radius: 8px; min-height: 36px; padding: 0 12px; }
+.bar button:focus-visible, .bar select:focus-visible, .menu:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.bar select { flex: 1; min-width: 0; max-width: 340px; }
+.bar select option { color: #111; }
+.count { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.menu { position: absolute; right: calc(6px + env(safe-area-inset-right, 0px)); top: calc(6px + env(safe-area-inset-top, 0px)); z-index: 20; min-height: 28px; padding: 0 9px; opacity: .4; font-size: 11px; background: rgba(20,33,59,.7); }
+.load { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="app">
+  <div class="stage" id="stage">
+    <div class="load" id="load">読み込み中…</div>
+    <button class="menu" id="menu" type="button" aria-label="操作バーを表示・非表示">メニュー</button>
+    <div id="fit"><div id="book"></div></div>
+  </div>
+  <div class="bar" id="bar" hidden>
+    <button id="next" type="button">← 次へ</button>
+    <button id="prev" type="button">前へ →</button>
+    <select id="toc" aria-label="章へ移動"></select>
+    <span class="count" id="count">1 / 255</span>
+  </div>
+</div>
+
+<script src="pageflip.js"></script>
+<script>
+(function () {
+  var TOTAL = 255, PW = 794, PH = 1123;
+  var TOC = [["表紙", "", 1], ["もくじ", "", 2], ["プロローグ", "数字しか見ない男", 3], ["第1章", "後継ぎのいない工場", 17], ["第2章", "甘い誘い", 45],
+    ["第3章", "家族と番頭", 64], ["第4章", "誰に託すか", 80], ["第5章", "契約書の小さな文字", 95], ["第6章", "会社の値段", 111],
+    ["第7章", "名前のない打診", 128], ["第8章", "三つの候補", 144], ["第9章", "握手の重さ", 160], ["第10章", "基本合意と白い病室", 176],
+    ["第11章", "見えなかった負債", 190], ["第12章", "最後の交渉", 205], ["第13章", "その日", 222], ["第14章", "100日", 235],
+    ["エピローグ", "1年後の火入れ", 250], ["まとめ", "14ステップ早見表", 254]];
+  var $ = function (id) { return document.getElementById(id); };
+  var book = $("book"), fit = $("fit"), stage = $("stage"), bar = $("bar");
+
+  function pad(n) { return ("00" + n).slice(-3); }
+  // A Japanese book opens from the right. The flip library only turns left to right, so the pages are laid out
+  // in reverse (with one blank to make the count even) and "next" turns backwards through that list.
+  var SLOTS = TOTAL + (TOTAL % 2), pages = [];
+  for (var k = 0; k < SLOTS; k++) {
+    var n = SLOTS - k;                      // slot k shows page n
+    var d = document.createElement("div"); d.className = "pg";
+    var im = document.createElement("img");
+    if (n <= TOTAL) { im.alt = n + "ページ"; im.dataset.src = "p/" + pad(n) + ".webp"; } else { im.alt = ""; im.dataset.src = ""; }
+    im.decoding = "async";
+    d.appendChild(im); book.appendChild(d); pages.push(im);
+  }
+  function slotOf(n) { return SLOTS - n; }  // page number -> slot
+  function pageOf(k) { return SLOTS - k; }
+  function loadAround(idx) {             // idx is 0-based; keep the pages near the open spread loaded
+    for (var k = Math.max(0, idx - 7); k <= Math.min(SLOTS - 1, idx + 5); k++) {
+      if (!pages[k].src && pages[k].dataset.src) pages[k].src = pages[k].dataset.src;
+    }
+  }
+  function saved() {
+    var m = /^#p(\d+)$/.exec(location.hash); if (m) return Math.min(TOTAL, Math.max(1, parseInt(m[1], 10)));
+    try { return parseInt(localStorage.getItem("baton-page") || "1", 10) || 1; } catch (e) { return 1; }
+  }
+  var now = 1;
+  function save(n) { now = n; try { localStorage.setItem("baton-page", String(n)); } catch (e) {} }
+
+  // size the book to the largest spread (or single page) that fits the stage
+  var two = true, bw = 0;
+  function size() {
+    var w = stage.clientWidth, h = stage.clientHeight;      // the book takes the whole screen; the bar floats over it
+    two = w > h * 1.05;
+    bw = two ? Math.min(w, h * (2 * PW / PH)) : Math.min(w, h * (PW / PH));
+    fit.style.width = Math.floor(bw) + "px";
+    fit.style.height = Math.floor(two ? bw / (2 * PW / PH) : bw / (PW / PH)) + "px";
+  }
+  size();
+  var wasTwo = two;
+
+  var startAt = slotOf(saved());            // slot of the page to open at
+  if (two) startAt -= startAt % 2;          // a spread starts on its left slot
+  loadAround(startAt);
+  if (!window.St || !St.PageFlip) { $("load").textContent = "めくり機能を読み込めませんでした。通信環境を確かめて、開き直してください。"; return; }
+  var flip = new St.PageFlip(book, {
+    width: PW, height: PH, size: "stretch", minWidth: two ? 150 : Math.ceil(bw / 2) + 10,   /* single page when the screen is tall */ maxWidth: 1400, minHeight: 212, maxHeight: 1980,
+    showCover: false, usePortrait: true, drawShadow: true, maxShadowOpacity: 0.45, flippingTime: 650,
+    mobileScrollSupport: false, startPage: startAt, swipeDistance: 24, showPageCorners: true
+  });
+  flip.loadFromHTML(document.querySelectorAll(".pg"));
+  $("load").hidden = true;
+
+  var sel = $("toc");
+  TOC.forEach(function (t) {
+    var o = document.createElement("option"); o.value = t[2]; o.textContent = t[0] + (t[1] ? "　" + t[1] : ""); sel.appendChild(o);
+  });
+  function show(idx) {
+    var n = Math.min(TOTAL, pageOf(idx + (two ? 1 : 0)));     // the right-hand page of the spread is the earlier one
+    $("count").textContent = n + " / " + TOTAL;
+    var cur = TOC[0];
+    TOC.forEach(function (t) { if (t[2] <= n + 1) cur = t; });
+    sel.value = cur[2];
+    loadAround(idx); save(n);
+  }
+  show(startAt);
+  flip.on("flip", function (e) { show(e.data); });
+  $("prev").addEventListener("click", function () { flip.flipNext(); });
+  $("next").addEventListener("click", function () { flip.flipPrev(); });
+  sel.addEventListener("change", function () {
+    var p = slotOf(parseInt(sel.value, 10)); if (two) p -= p % 2;
+    loadAround(p); flip.turnToPage(p); show(p);
+  });
+  var hideT;
+  function showBar(on) { bar.hidden = !on; clearTimeout(hideT); if (on) hideT = setTimeout(function () { bar.hidden = true; }, 6000); }
+  $("menu").addEventListener("click", function () { showBar(bar.hidden); });
+  bar.addEventListener("pointerdown", function () { showBar(true); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowLeft") flip.flipPrev(); else if (e.key === "ArrowRight") flip.flipNext();   // left key = forward, as the book reads
+  });
+  var t; window.addEventListener("resize", function () {
+    clearTimeout(t);
+    t = setTimeout(function () {
+      size();
+      if (two !== wasTwo) { location.hash = "p" + now; location.reload(); return; }   // folded or unfolded: rebuild as single page or spread
+      flip.update();
+    }, 150);
+  });
+})();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }
+</script>
+</body>
+</html>
