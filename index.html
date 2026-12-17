@@ -113,7 +113,7 @@ body { background: var(--desk); color: var(--ink); font-family: var(--ui); overf
     fit.style.height = Math.floor(two ? bw / (2 * PW / PH) : bw / (PW / PH)) + "px";
   }
   size();
-  var wasTwo = two;
+  var wasTwo = two, bw0 = bw;   // bw0: the width the single-page book was built for
 
   var startAt = slotOf(saved());            // slot of the page to open at
   if (two) startAt -= startAt % 2;          // a spread starts on its left slot
@@ -159,7 +159,7 @@ body { background: var(--desk); color: var(--ink); font-family: var(--ui); overf
   function rebuilds() { try { var a = JSON.parse(sessionStorage.getItem("baton-rb") || "[]"), n = Date.now(); a = a.filter(function (x) { return n - x < 8000; }); return a; } catch (e) { return []; } }
   function recheck() {
     size();
-    if (two !== wasTwo) {
+    if (two !== wasTwo || (!two && Math.abs(bw - bw0) > 6)) {
       var a = rebuilds(); if (a.length >= 3) { flip.update(); return; }            // never loop
       a.push(Date.now()); try { sessionStorage.setItem("baton-rb", JSON.stringify(a)); } catch (e) {}
       location.hash = "p" + now; location.reload(); return;                           // rebuild as single page or spread
