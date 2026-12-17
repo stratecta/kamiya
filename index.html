@@ -102,7 +102,12 @@ body { background: var(--desk); color: var(--ink); font-family: var(--ui); overf
     var w = stage.clientWidth, h = stage.clientHeight;      // the book takes the whole screen; the bar floats over it
     var m = Math.max(8, Math.round(Math.min(w, h) * 0.014)); // a thin rim, so rounded screen corners never cut the page
     w -= 2 * m; h -= 2 * m;
-    two = w > h * 0.8;                      // a spread on any screen that is square-ish or wider (an unfolded Duo); one page only when clearly tall
+// Folded (the narrow cover screen) shows one page; unfolded shows a spread. On iPhone, screen.width is the
+    // short side of whichever screen is in use, so it tells the two apart even if the window size is stale.
+    var narrow = Math.min(screen.width || 9999, screen.height || 9999) < 520;
+    var ang = (screen.orientation && typeof screen.orientation.angle === "number") ? screen.orientation.angle : (window.orientation || 0);
+    var land = Math.abs(ang) === 90 || Math.abs(ang) === 270;
+    two = narrow ? (land && w > h * 1.3) : (w > h * 0.8);
     bw = two ? Math.min(w, h * (2 * PW / PH)) : Math.min(w, h * (PW / PH));
     fit.style.width = Math.floor(bw) + "px";
     fit.style.height = Math.floor(two ? bw / (2 * PW / PH) : bw / (PW / PH)) + "px";
@@ -173,6 +178,10 @@ body { background: var(--desk); color: var(--ink); font-family: var(--ui); overf
   document.addEventListener("visibilitychange", function () { if (!document.hidden) settle(); });
   if (window.visualViewport) window.visualViewport.addEventListener("resize", later);
   [300, 800, 1600, 3000].forEach(function (ms) { setTimeout(recheck, ms); });
+  var lastKey = ""; setInterval(function () {      // folding does not always fire an event: watch the screen itself
+    var k = [screen.width, screen.height, window.innerWidth, window.innerHeight].join("x");
+    if (k !== lastKey) { lastKey = k; later(); }
+  }, 700);
 })();
 </script>
 
