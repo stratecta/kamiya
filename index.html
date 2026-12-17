@@ -100,6 +100,8 @@ body { background: var(--desk); color: var(--ink); font-family: var(--ui); overf
   var two = true, bw = 0;
   function size() {
     var w = stage.clientWidth, h = stage.clientHeight;      // the book takes the whole screen; the bar floats over it
+    var m = Math.max(8, Math.round(Math.min(w, h) * 0.014)); // a thin rim, so rounded screen corners never cut the page
+    w -= 2 * m; h -= 2 * m;
     two = w > h * 0.8;                      // a spread on any screen that is square-ish or wider (an unfolded Duo); one page only when clearly tall
     bw = two ? Math.min(w, h * (2 * PW / PH)) : Math.min(w, h * (PW / PH));
     fit.style.width = Math.floor(bw) + "px";
