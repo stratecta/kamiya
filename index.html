@@ -147,14 +147,25 @@ body { background: var(--desk); color: var(--ink); font-family: var(--ui); overf
   document.addEventListener("keydown", function (e) {
     if (e.key === "ArrowLeft") flip.flipPrev(); else if (e.key === "ArrowRight") flip.flipNext();   // left key = forward, as the book reads
   });
-  var t; window.addEventListener("resize", function () {
-    clearTimeout(t);
-    t = setTimeout(function () {
-      size();
-      if (two !== wasTwo) { location.hash = "p" + now; location.reload(); return; }   // folded or unfolded: rebuild as single page or spread
-      flip.update();
-    }, 150);
-  });
+  // The screen shape can settle late (an app launched from the Home Screen, a Duo being unfolded or turned),
+  // and not every change fires "resize". So the shape is checked again on several signals and shortly after opening.
+  function rebuilds() { try { var a = JSON.parse(sessionStorage.getItem("baton-rb") || "[]"), n = Date.now(); a = a.filter(function (x) { return n - x < 8000; }); return a; } catch (e) { return []; } }
+  function recheck() {
+    size();
+    if (two !== wasTwo) {
+      var a = rebuilds(); if (a.length >= 3) { flip.update(); return; }            // never loop
+      a.push(Date.now()); try { sessionStorage.setItem("baton-rb", JSON.stringify(a)); } catch (e) {}
+      location.hash = "p" + now; location.reload(); return;                           // rebuild as single page or spread
+    }
+    flip.update();
+  }
+  var t; function later() { clearTimeout(t); t = setTimeout(recheck, 150); }
+  window.addEventListener("resize", later);
+  window.addEventListener("orientationchange", later);
+  window.addEventListener("pageshow", later);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) later(); });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", later);
+  [300, 800, 1600, 3000].forEach(function (ms) { setTimeout(recheck, ms); });
 })();
 </script>
 
