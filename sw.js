@@ -1,5 +1,5 @@
 // Keeps the reader working offline: the shell is cached at install, pages are cached as they are read.
-const CACHE = "kamiya-v2";
+const CACHE = "kamiya-v3";
 const SHELL = ["./", "index.html", "pageflip.js", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
