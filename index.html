@@ -24,7 +24,7 @@ html,body{height:100%;overscroll-behavior:none;touch-action:manipulation}</style
 }
 html, body { height: 100%; }
 body { background: var(--desk); color: var(--ink); font-family: var(--ui); overflow: hidden; }
-.app { height: 100%; display: flex; flex-direction: column; position: relative; }
+.app { position: fixed; inset: 0; display: flex; flex-direction: column; }   /* pinned to the screen itself: after unlocking, an installed app can report a stale page height */
 .stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative; }
 #fit { position: relative; }
 #book { margin: 0 auto; }
@@ -162,10 +162,15 @@ body { background: var(--desk); color: var(--ink); font-family: var(--ui); overf
     flip.update();
   }
   var t; function later() { clearTimeout(t); t = setTimeout(recheck, 150); }
+  var ts = []; function settle() {                 // the screen size can take a moment to come back after unlocking
+    ts.forEach(clearTimeout); try { window.scrollTo(0, 0); } catch (e) {}
+    ts = [150, 500, 1200, 2500, 4000].map(function (ms) { return setTimeout(recheck, ms); });
+  }
   window.addEventListener("resize", later);
   window.addEventListener("orientationchange", later);
-  window.addEventListener("pageshow", later);
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) later(); });
+  window.addEventListener("pageshow", settle);
+  window.addEventListener("focus", settle);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) settle(); });
   if (window.visualViewport) window.visualViewport.addEventListener("resize", later);
   [300, 800, 1600, 3000].forEach(function (ms) { setTimeout(recheck, ms); });
 })();
